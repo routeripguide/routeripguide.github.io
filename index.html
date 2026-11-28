@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gateway & Subnet Diagnostic Suite | Router IP Guide</title>
+  <meta name="description" content="Interactive local gateway calculator, CIDR subnet diagnostics, Huawei ONT setup, and hardware reachability reference for RFC1918 private networks.">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --accent: #22c55e;
+      --amber: #f59e0b;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
+    h1 {
+      font-size: 1.85rem;
+      color: #fff;
+      margin-bottom: 0.5rem;
+    }
+    p.lead {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    @media (min-width: 768px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    input, select {
+      width: 100%;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    button {
+      background: var(--primary);
+      color: #0f172a;
+      border: none;
+      font-weight: 700;
+      padding: 0.75rem 1.25rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      width: 100%;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: var(--primary-hover);
+    }
+    .result-box {
+      margin-top: 1rem;
+      background: #0b1120;
+      border-radius: 6px;
+      padding: 1rem;
+      font-family: monospace;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .result-row:last-child { border-bottom: none; }
+    .result-row span.label { color: var(--muted); }
+    .result-row span.val { color: var(--accent); font-weight: bold; }
+    
+    .gateway-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      font-size: 0.875rem;
+    }
+    .gateway-table th, .gateway-table td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .gateway-table th {
+      color: var(--muted);
+      font-weight: 600;
+      background: rgba(0,0,0,0.2);
+    }
+    .gateway-table a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .gateway-table a:hover {
+      text-decoration: underline;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-lan { background: rgba(56, 189, 248, 0.2); color: var(--primary); }
+    .badge-modem { background: rgba(34, 197, 94, 0.2); color: var(--accent); }
+    .badge-ont { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+
+    .documentation-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-top: 2rem;
+    }
+    .documentation-section h2 {
+      font-size: 1.35rem;
+      margin-bottom: 1rem;
+      color: #fff;
+    }
+    .documentation-section h3 {
+      font-size: 1.1rem;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: var(--primary);
+    }
+    .documentation-section p {
+      color: #cbd5e1;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+    .documentation-section ul {
+      margin-left: 1.5rem;
+      margin-bottom: 1rem;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+    }
+    .documentation-section li {
+      margin-bottom: 0.5rem;
+    }
+    .note-box {
+      background: rgba(56, 189, 248, 0.1);
+      border-left: 4px solid var(--primary);
+      padding: 1rem;
+      border-radius: 4px;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+    }
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    footer a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Gateway & Subnet Diagnostic Suite</h1>
+      <p class="lead">A client-side network utility for computing RFC1918 subnet boundaries, host capacity, and gateway reachability vectors.</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Subnet Calculator</h2>
+        <label for="ipInput">IP Address</label>
+        <input type="text" id="ipInput" value="192.168.100.1" placeholder="e.g. 192.168.100.1">
+        
+        <label for="maskSelect">CIDR Prefix / Subnet Mask</label>
+        <select id="maskSelect">
+          <option value="24" selected>/24 - 255.255.255.0 (254 Hosts)</option>
+          <option value="25">/25 - 255.255.255.128 (126 Hosts)</option>
+          <option value="26">/26 - 255.255.255.192 (62 Hosts)</option>
+          <option value="27">/27 - 255.255.255.224 (30 Hosts)</option>
+          <option value="28">/28 - 255.255.255.240 (14 Hosts)</option>
+          <option value="29">/29 - 255.255.255.248 (6 Hosts)</option>
+          <option value="30">/30 - 255.255.255.252 (2 Hosts)</option>
+          <option value="16">/16 - 255.255.0.0 (65,534 Hosts)</option>
+          <option value="8">/8 - 255.0.0.0 (16,777,214 Hosts)</option>
+        </select>
+
+        <button onclick="calculateSubnet()">Calculate Parameters</button>
+
+        <div class="result-box" id="results">
+          <div class="result-row"><span class="label">Network Address:</span><span class="val" id="netAddr">192.168.100.0</span></div>
+          <div class="result-row"><span class="label">Broadcast Address:</span><span class="val" id="bcastAddr">192.168.100.255</span></div>
+          <div class="result-row"><span class="label">Host Range:</span><span class="val" id="hostRange">192.168.100.1 - 192.168.100.254</span></div>
+          <div class="result-row"><span class="label">Usable Hosts:</span><span class="val" id="hostCount">254</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Gateway Quick Reference</h2>
+        <p style="font-size:0.875rem; color:var(--muted); margin-bottom:1rem;">Standard RFC1918 gateway targets and hardware assignments:</p>
+        <table class="gateway-table">
+          <thead>
+            <tr>
+              <th>Gateway IP</th>
+              <th>Hardware Type</th>
+              <th>Documentation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>192.168.100.1</code></td>
+              <td><span class="badge badge-ont">Huawei ONT / Cable Modem</span></td>
+              <td><a href="https://routeripguide.com/ip/192-168-100-1" target="_blank" rel="noopener">192.168.100.1 Admin Login</a></td>
+            </tr>
+            <tr>
+              <td><code>192.168.1.1</code></td>
+              <td><span class="badge badge-lan">LAN Gateway</span></td>
+              <td><a href="https://routeripguide.com/ip/192-168-1-1" target="_blank" rel="noopener">192.168.1.1 Setup Guide</a></td>
+            </tr>
+            <tr>
+              <td><code>192.168.0.1</code></td>
+              <td><span class="badge badge-lan">LAN Gateway</span></td>
+              <td><a href="https://routeripguide.com/ip/192-168-0-1" target="_blank" rel="noopener">192.168.0.1 Setup Guide</a></td>
+            </tr>
+            <tr>
+              <td><code>10.0.0.1</code></td>
+              <td><span class="badge badge-lan">Gateway</span></td>
+              <td><a href="https://routeripguide.com/router" target="_blank" rel="noopener">Router Hardware Hub</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="documentation-section">
+      <h2>Local Gateway Diagnostics & Route Verification</h2>
+      <p>When diagnosing connectivity problems within local area networks, identifying the default gateway is the primary step. The gateway acts as an intermediate routing node, directing traffic between private subnets and external upstream networks.</p>
+      
+      <h3>Huawei ONT & Cable Modem Access (192.168.100.1)</h3>
+      <p>The IP address <code>192.168.100.1</code> serves two primary functions across residential broadband deployments:</p>
+      <ul>
+        <li><strong>Huawei Optical Network Terminals:</strong> Fiber gateway devices (including EchoLife HG8245, HG8245H, and EG8145V5 models) use this address as their default management console. Users log in through the web portal to review GPON link status, optical power levels, and Wi-Fi security.</li>
+        <li><strong>DOCSIS Cable Modems:</strong> Stand-alone cable modems bridge traffic while reserving <code>192.168.100.1</code> for physical diagnostic checks, downstream/upstream SNR metrics, and event logs.</li>
+      </ul>
+      <p>For complete credential references and connection instructions, review the detailed <a href="https://routeripguide.com/ip/192-168-100-1" target="_blank" rel="noopener">192.168.100.1 login and admin configuration guide</a>.</p>
+
+      <div class="note-box">
+        <strong>Important Clarification: 192.168.100.1 vs 192.168.1.100</strong><br>
+        A common point of confusion is mistyping <code>192.168.1.100</code> instead of <code>192.168.100.1</code>. The address <code>192.168.100.1</code> represents a distinct subnet gateway. In contrast, <code>192.168.1.100</code> is typically an assigned client endpoint within a <code>192.168.1.0/24</code> local network, leased via DHCP to a personal computer, television, or phone. A client address cannot provide router administrative controls.
+      </div>
+
+      <h3>General Troubleshooting Protocols</h3>
+      <ul>
+        <li><strong>Subnet Alignment:</strong> The client host and router must reside in the identical subnet mask block to establish direct ARP resolution.</li>
+        <li><strong>Management Access:</strong> Hardware access pages commonly run on port 80 (HTTP) or 443 (HTTPS).</li>
+        <li><strong>Isolation Protocols:</strong> Guest Wi-Fi networks and VLAN tagging may restrict access to gateway configuration panels from unauthorized endpoints.</li>
+      </ul>
+
+      <p>For additional hardware manuals and default credentials, consult the network directory at <a href="https://routeripguide.com/" target="_blank" rel="noopener">Router IP Guide</a>.</p>
+    </div>
+
+    <footer>
+      <p>Maintained as an open-source technical reference. Gateway documentation and specifications provided by <a href="https://routeripguide.com/" target="_blank" rel="noopener">Router IP Guide</a>.</p>
+    </footer>
+  </div>
+
+  <script>
+    function ipToInt(ip) {
+      return ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
+    }
+
+    function intToIp(int) {
+      return [(int >>> 24) & 255, (int >>> 16) & 255, (int >>> 8) & 255, int & 255].join('.');
+    }
+
+    function calculateSubnet() {
+      const ipStr = document.getElementById('ipInput').value.trim();
+      const prefix = parseInt(document.getElementById('maskSelect').value, 10);
+      
+      const ipParts = ipStr.split('.');
+      if (ipParts.length !== 4 || ipParts.some(p => isNaN(p) || p < 0 || p > 255 || p === '')) {
+        alert('Please enter a valid IPv4 address (e.g., 192.168.100.1).');
+        return;
+      }
+
+      const ipNum = ipToInt(ipStr);
+      const maskNum = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+      const netNum = (ipNum & maskNum) >>> 0;
+      const bcastNum = (netNum | (~maskNum >>> 0)) >>> 0;
+
+      const firstHostNum = (netNum + 1) >>> 0;
+      const lastHostNum = (bcastNum - 1) >>> 0;
+      const hostCount = prefix >= 31 ? 0 : (bcastNum - netNum - 1);
+
+      document.getElementById('netAddr').textContent = intToIp(netNum);
+      document.getElementById('bcastAddr').textContent = intToIp(bcastNum);
+      if (prefix >= 31) {
+        document.getElementById('hostRange').textContent = 'N/A (Point-to-Point / Host Route)';
+        document.getElementById('hostCount').textContent = prefix === 31 ? '2 (RFC 3021)' : '1';
+      } else {
+        document.getElementById('hostRange').textContent = intToIp(firstHostNum) + ' - ' + intToIp(lastHostNum);
+        document.getElementById('hostCount').textContent = hostCount.toLocaleString();
+      }
+    }
+  </script>
+</body>
+</html>
