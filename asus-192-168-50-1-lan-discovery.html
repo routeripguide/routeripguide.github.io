@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Locating Relocated ASUS 192.168.50.1 Routers and AP Nodes</title>
+  <meta name="description" content="Find ASUSWRT admin consoles when 192.168.50.1 or www.asusrouter.com times out in AP mode or AiMesh, using OS neighbor tables and a cross-platform port scanner.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://routeripguide.github.io/asus-192-168-50-1-lan-discovery.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Locating Relocated ASUS 192.168.50.1 Routers and AP Nodes">
+  <meta property="og:description" content="Pinpoint moved ASUSWRT Web GUI ports (80, 443, 8443) across 192.168.1.x, 192.168.0.x, and 10.0.0.x home LANs when asusrouter.com fails.">
+  <meta property="og:url" content="https://routeripguide.github.io/asus-192-168-50-1-lan-discovery.html">
+  <meta property="og:site_name" content="Router IP Guide Diagnostics">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "headline": "Locating Relocated ASUS 192.168.50.1 Routers and AP Nodes",
+        "description": "Find ASUSWRT admin consoles when 192.168.50.1 or www.asusrouter.com times out in AP mode or AiMesh, using OS neighbor tables and a cross-platform port scanner.",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-18",
+        "author": {
+          "@type": "Organization",
+          "name": "Router IP Guide"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Router IP Guide Diagnostics"
+        },
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": "https://routeripguide.github.io/asus-192-168-50-1-lan-discovery.html"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Gateway & Subnet Diagnostic Suite",
+            "item": "https://routeripguide.github.io/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "ASUS 192.168.50.1 LAN Discovery",
+            "item": "https://routeripguide.github.io/asus-192-168-50-1-lan-discovery.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-inner: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --accent: #22c55e;
+      --amber: #f59e0b;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    nav.topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+    }
+    nav.topbar a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    nav.topbar a:hover { text-decoration: underline; }
+    header {
+      margin-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.25rem;
+    }
+    h1 { font-size: 1.85rem; color: #fff; margin-bottom: 0.5rem; line-height: 1.25; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    h2 { font-size: 1.32rem; color: var(--primary); margin: 2rem 0 0.75rem; }
+    h3 { font-size: 1.08rem; color: #e2e8f0; margin: 1.25rem 0 0.5rem; }
+    p { margin-bottom: 1rem; color: #e2e8f0; }
+    ul, ol { margin: 0.5rem 0 1.1rem 1.5rem; color: #e2e8f0; }
+    li { margin-bottom: 0.45rem; }
+    a { color: var(--primary); }
+    code {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      padding: 0.12rem 0.4rem;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.92em;
+      color: #7dd3fc;
+    }
+    pre {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.75rem 0 1.25rem;
+    }
+    pre code { background: none; border: none; padding: 0; color: #e2e8f0; font-size: 0.88rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.35rem;
+      margin: 1.25rem 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.85rem;
+      margin: 0.75rem 0 1rem;
+    }
+    label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    input, select {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.65rem;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--primary);
+      color: #0f172a;
+      border: 0;
+      border-radius: 5px;
+      padding: 0.6rem 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.92rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; }
+    th { background: var(--card-inner); color: var(--primary); }
+    .callout {
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 4px solid var(--primary);
+      padding: 0.95rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar" aria-label="Site Navigation">
+      <a href="/">&larr; Subnet Diagnostic Suite</a>
+      <a href="/10-0-0-1-bridge-mode-fix.html">10.0.0.1 Bridge Mode Guide</a>
+    </nav>
+
+    <header>
+      <h1>Locating Relocated ASUS 192.168.50.1 Routers and AP Nodes</h1>
+      <p class="meta">Updated December 18, 2026 &middot; Local Subnet &amp; Web GUI Port Discovery</p>
+    </header>
+
+    <p>Current-generation ASUS routers configure <code>192.168.50.1</code> with subnet mask <code>255.255.255.0</code> whenever they operate as the primary gateway. The address disappears cleanly the moment an ASUS unit switches into Access Point (AP) mode behind an ISP router, joins an existing AiMesh topology as a satellite node, or runs older firmware that still uses <code>192.168.1.1</code>. Browser shortcuts to <code>http://www.asusrouter.com</code> also stall once DNS-over-HTTPS bypasses the router's local name interceptor.</p>
+
+    <h2>Why 192.168.50.1 and asusrouter.com Stop Responding</h2>
+    <p>Understanding which network role the hardware holds explains why numeric IP requests time out even though Wi-Fi clients stay online:</p>
+    <ul>
+      <li><strong>Access Point or AiMesh Node reassignment:</strong> Disabling NAT in ASUSWRT disables the built-in <code>192.168.50.0/24</code> DHCP scope. The ASUS unit fetches a fresh lease on your upstream gateway subnet, typically <code>192.168.1.x</code> behind AT&amp;T or legacy modems, <code>192.168.0.x</code> behind cable gateways, or <code>10.0.0.x</code> behind Xfinity/Rogers gateways.</li>
+      <li><strong>HTTPS-only GUI port redirects:</strong> When ASUSWRT turns on HTTPS LAN management, the panel often moves to TCP port <code>8443</code> (<code>https://&lt;router-ip&gt;:8443</code>) alongside or instead of standard HTTP port <code>80</code>.</li>
+      <li><strong>Legacy ASUSWRT firmware splits:</strong> Several older models default to <code>192.168.1.1</code> rather than <code>192.168.50.1</code>, while browsers configured with Secure DNS skip local intercept entries for <code>asusrouter.com</code>.</li>
+    </ul>
+
+    <svg role="img" aria-labelledby="asus-svg-title asus-svg-desc" viewBox="0 0 760 190" width="100%" style="margin:1.25rem 0;border:1px solid #334155;border-radius:8px;background:#0b1120;">
+      <title id="asus-svg-title">ASUS 192.168.50.1 Router Mode vs Upstream Lease Reassignment</title>
+      <desc id="asus-svg-desc">Diagram comparing standalone ASUSWRT router mode at 192.168.50.1 against AP or AiMesh mode leased inside 192.168.1.0/24 or 10.0.0.0/24.</desc>
+      <rect x="16" y="16" width="728" height="72" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="30" y="40" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#38bdf8">Primary Router Mode: ASUS Owns 192.168.50.0/24</text>
+      <text x="30" y="64" font-family="Consolas,monospace" font-size="12" fill="#e2e8f0">ASUS Gateway: 192.168.50.1 (HTTP :80 / HTTPS :8443)  ---&gt;  Clients: 192.168.50.2 - .254</text>
+      <rect x="16" y="102" width="728" height="72" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+      <text x="30" y="126" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#22c55e">AP / AiMesh Mode: Upstream Gateway Assigns Management IP</text>
+      <text x="30" y="150" font-family="Consolas,monospace" font-size="12" fill="#e2e8f0">ISP Gateway (192.168.1.1 / 10.0.0.1)  ---&gt;  ASUS AP Lease (e.g. 192.168.1.64:8443)</text>
+    </svg>
+
+    <h2>Tailored Terminal Command Generator</h2>
+    <p>Build a one-line gateway check and subnet sweep for your current network prefix before resetting hardware. Enter your active three-octet prefix and optional last-6/first-6 MAC characters printed on the ASUS bottom sticker:</p>
+
+    <section class="card" aria-label="ASUS Discovery Command Generator">
+      <div class="grid">
+        <label>Active LAN Prefix (3 octets)
+          <input id="netPrefix" value="192.168.1" placeholder="192.168.1 or 10.0.0">
+        </label>
+        <label>Optional ASUS MAC Filter
+          <input id="macHint" value="" placeholder="e.g. 00:11:22 or blank">
+        </label>
+        <label>Workstation OS
+          <select id="osPick">
+            <option value="win">Windows (PowerShell)</option>
+            <option value="mac">macOS (Terminal)</option>
+            <option value="linux">Linux (iproute2)</option>
+          </select>
+        </label>
+      </div>
+      <button type="button" onclick="buildCmd()">Generate Discovery Commands</button>
+      <pre><code id="cmdBox"></code></pre>
+    </section>
+
+    <h2>Cross-Platform Python Web GUI &amp; MAC Scanner</h2>
+    <p>If ASUS Device Discovery is blocked on your firewall or you want a zero-dependency script across Windows, macOS, and Linux, run this standard-library Python script. It probes TCP ports <code>80</code>, <code>443</code>, and <code>8443</code> across your active <code>/24</code> and pairs responsive hosts with their local neighbor MAC addresses:</p>
+
+<pre><code>from concurrent.futures import ThreadPoolExecutor
+import platform, re, socket, subprocess, sys
+
+prefix = sys.argv[1] if len(sys.argv) > 1 else "192.168.1"
+ports = (80, 443, 8443)
+print(f"Scanning {prefix}.1-254 for Web GUI ports {ports}...")
+
+def probe(host):
+    found = []
+    for port in ports:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.35)
+            if s.connect_ex((host, port)) == 0:
+                found.append(port)
+    return (host, found) if found else None
+
+with ThreadPoolExecutor(max_workers=64) as pool:
+    hits = [r for r in pool.map(probe, (f"{prefix}.{i}" for i in range(1, 255))) if r]
+
+sys_name = platform.system()
+cmd = ["ip", "neigh"] if sys_name == "Linux" else (["arp", "-an"] if sys_name == "Darwin" else ["arp", "-a"])
+arp_out = subprocess.run(cmd, capture_output=True, text=True).stdout
+macs = {}
+for line in arp_out.splitlines():
+    ip_m = re.search(r"(\d+\.\d+\.\d+\.\d+)", line)
+    mac_m = re.search(r"([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}", line)
+    if ip_m and mac_m:
+        macs[ip_m.group(1)] = mac_m.group(0).lower().replace("-", ":")
+
+if not hits:
+    print("No hosts responded on ports 80, 443, or 8443.")
+else:
+    for host, open_ports in hits:
+        print(f"{host:15}  mac={macs.get(host, 'unknown'):17}  ports={open_ports}")</code></pre>
+
+    <p>Pass your active subnet prefix on the command line, for example <code>python scan_asus.py 10.0.0</code> behind an Xfinity gateway or <code>python scan_asus.py 192.168.50</code> when testing a direct cable connection to an unconfigured ASUS LAN port.</p>
+
+    <h2>Interpreting Detected Ports</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Detected Port</th>
+          <th>Likely ASUSWRT Endpoint</th>
+          <th>URL Format to Test</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>80</code> only</td>
+          <td>Default HTTP management interface</td>
+          <td><code>http://&lt;discovered-ip&gt;</code></td>
+        </tr>
+        <tr>
+          <td><code>8443</code> (with or without <code>80</code>)</td>
+          <td>HTTPS-enabled ASUSWRT admin panel</td>
+          <td><code>https://&lt;discovered-ip&gt;:8443</code></td>
+        </tr>
+        <tr>
+          <td><code>443</code> only</td>
+          <td>Upstream ISP router or AiCloud listener</td>
+          <td>Verify MAC address against ASUS sticker before entering passwords</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Signing In After Pinpointing the IP</h2>
+    <p>Once your scan locates the active ASUS interface or confirms factory gateway status, open our <a href="https://routeripguide.com/ip/192-168-50-1">walkthrough for accessing ASUSWRT at 192.168.50.1</a> for browser TLS certificate steps, ASUS Router mobile app pairing, and the 5-to-10-second Power-LED factory reset sequence.</p>
+
+    <div class="callout">
+      <strong>DHCP Reservation Tip:</strong> When running your ASUS router as a wired Access Point, add a static DHCP reservation inside your main ISP router bound to the ASUS LAN MAC address so its management URL stays fixed even after utility power outages.
+    </div>
+
+    <footer>
+      Published on Router IP Guide Diagnostics &middot; Return to the <a href="/">Subnet Diagnostic Suite</a> or read <a href="/10-0-0-1-bridge-mode-fix.html">10.0.0.1 Bridge Mode diagnostics</a>.
+    </footer>
+  </div>
+
+  <script>
+    function buildCmd() {
+      var rawPrefix = document.getElementById('netPrefix').value.trim();
+      var macRaw = document.getElementById('macHint').value.trim().toLowerCase().replace(/[^a-f0-9:-]/g, '');
+      var os = document.getElementById('osPick').value;
+      var out = document.getElementById('cmdBox');
+      var parts = rawPrefix.split('.');
+      var valid = parts.length === 3 && parts.every(function(x) { return /^\d+$/.test(x) && +x >= 0 && +x <= 255; });
+      if (!valid) {
+        out.textContent = '# Enter a valid 3-octet prefix such as 192.168.1 or 10.0.0.';
+        return;
+      }
+      var pfx = parts.join('.');
+      if (os === 'win') {
+        var winMac = macRaw.replace(/:/g, '-');
+        var filter = winMac ? " | Where-Object { $_.LinkLayerAddress -like '*" + winMac + "*' }" : "";
+        out.textContent =
+          'Get-NetIPConfiguration | Select-Object InterfaceAlias, IPv4Address, IPv4DefaultGateway\n' +
+          '$s = "' + pfx + '"; 1..254 | ForEach-Object { $null = (New-Object System.Net.NetworkInformation.Ping).SendPingAsync("$s.$_", 250) }\n' +
+          'Start-Sleep -Seconds 2\n' +
+          'Get-NetNeighbor -AddressFamily IPv4 | Where-Object { $_.State -in @(\'Reachable\',\'Stale\') }' + filter + ' | Select-Object IPAddress, LinkLayerAddress';
+      } else if (os === 'mac') {
+        var grepMac = macRaw ? ' | grep -i "' + macRaw.replace(/-/g, ':') + '"' : ' | grep -v "(incomplete)"';
+        out.textContent =
+          'route -n get default | awk \'/gateway:/ {print $2}\'\n' +
+          'for i in $(seq 1 254); do ping -c 1 -W 500 ' + pfx + '.$i >/dev/null 2>&1 & done; wait\n' +
+          'arp -an' + grepMac;
+      } else {
+        var grepLnx = macRaw ? ' | grep -i "' + macRaw.replace(/-/g, ':') + '"' : ' | grep -Ev \'FAILED|INCOMPLETE\'';
+        out.textContent =
+          'ip route show default\n' +
+          'for i in $(seq 1 254); do ping -c 1 -W 1 ' + pfx + '.$i >/dev/null 2>&1 & done; wait\n' +
+          'ip neigh show' + grepLnx;
+      }
+    }
+    buildCmd();
+  </script>
+</body>
+</html>
