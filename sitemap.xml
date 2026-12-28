@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://routeripguide.github.io/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-28</lastmod>
   </url>
   <url>
     <loc>https://routeripguide.github.io/10-0-0-1-bridge-mode-fix.html</loc>
@@ -11,5 +11,9 @@
   <url>
     <loc>https://routeripguide.github.io/asus-192-168-50-1-lan-discovery.html</loc>
     <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://routeripguide.github.io/192-168-0-1-arp-subnet-check.html</loc>
+    <lastmod>2026-12-28</lastmod>
   </url>
 </urlset>

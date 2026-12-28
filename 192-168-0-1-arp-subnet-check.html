@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARP Table &amp; Static IP Diagnostics for 192.168.0.1 Gateways</title>
+  <meta name="description" content="Diagnose unreachable 192.168.0.1 gateways using ARP neighbor tables, /24 client subnet checks, and an interactive IPv4 typo and private-range validator.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://routeripguide.github.io/192-168-0-1-arp-subnet-check.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="ARP Table &amp; Static IP Diagnostics for 192.168.0.1 Gateways">
+  <meta property="og:description" content="Check whether a 192.168.0.1 timeout comes from a mistyped IPv4 address, a static-IP /24 mismatch, or an unresolved ARP cache entry.">
+  <meta property="og:url" content="https://routeripguide.github.io/192-168-0-1-arp-subnet-check.html">
+  <meta property="og:site_name" content="Router IP Guide Diagnostics">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "ARP Table & Static IP Diagnostics for 192.168.0.1 Gateways",
+        "description": "Diagnose unreachable 192.168.0.1 gateways using ARP neighbor tables, /24 client subnet checks, and an interactive IPv4 typo and private-range validator.",
+        "datePublished": "2026-12-28",
+        "dateModified": "2026-12-28",
+        "author": {
+          "@type": "Organization",
+          "name": "Router IP Guide"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Router IP Guide Diagnostics"
+        },
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": "https://routeripguide.github.io/192-168-0-1-arp-subnet-check.html"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Gateway & Subnet Diagnostic Suite",
+            "item": "https://routeripguide.github.io/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "ARP & Static IP Diagnostics for 192.168.0.1",
+            "item": "https://routeripguide.github.io/192-168-0-1-arp-subnet-check.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #22c55e;
+      --amber: #f59e0b;
+      --red: #f87171;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      padding: 2rem 1rem 3rem;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    nav.crumb { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+    nav.crumb a { color: var(--primary); text-decoration: none; }
+    nav.crumb a:hover { text-decoration: underline; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 2rem; }
+    h1 { font-size: 1.85rem; line-height: 1.25; color: #fff; margin-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; color: #fff; margin: 2rem 0 0.75rem; }
+    p { margin-bottom: 0.9rem; color: #e2e8f0; }
+    p.lead { color: var(--muted); font-size: 1.02rem; }
+    a { color: var(--primary); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.35rem;
+      margin: 1.25rem 0;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.9rem;
+    }
+    @media (min-width: 640px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
+    input[type="text"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #0b1220;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+    }
+    button {
+      margin-top: 0.9rem;
+      padding: 0.6rem 1.1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #082f49;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .result {
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      border-radius: 6px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .ok { color: var(--accent); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
+    .err { color: var(--red); font-weight: 600; }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.95rem 1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.5;
+      margin: 0.8rem 0 1rem;
+      color: #e2e8f0;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre code { background: none; padding: 0; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; color: #e2e8f0; }
+    li { margin-bottom: 0.45rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.8rem 0 1.2rem;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.7rem;
+      text-align: left;
+    }
+    th { background: #0b1220; color: #fff; }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="crumb">
+      <a href="/">Gateway &amp; Subnet Diagnostic Suite</a> / ARP &amp; Static IP Diagnostics (192.168.0.1)
+    </nav>
+
+    <header>
+      <h1>ARP Table &amp; Static IP Diagnostics for 192.168.0.1 Gateways</h1>
+      <p class="lead">Before resetting a router that stops answering on <code>192.168.0.1</code>, check whether the browser is hitting a subtle character typo, a client subnet mismatch from a leftover static IP, or an unresolved Layer 2 neighbor entry.</p>
+    </header>
+
+    <section class="card" aria-labelledby="checker-heading">
+      <h2 id="checker-heading" style="margin-top: 0;">Interactive Gateway Typo &amp; /24 Subnet Checker</h2>
+      <p style="font-size: 0.92rem; color: var(--muted);">Paste the exact address from your browser bar and your computer's current IPv4 address. Runs locally in your browser with no network requests.</p>
+      <div class="form-grid">
+        <div>
+          <label for="gwInput">Gateway Address Typed</label>
+          <input type="text" id="gwInput" value="192.168.o.1" placeholder="e.g. 192.168.0.1 or 192.168.o.1">
+        </div>
+        <div>
+          <label for="clientInput">Your Device IPv4 (optional)</label>
+          <input type="text" id="clientInput" value="192.168.1.44" placeholder="e.g. 192.168.0.44">
+        </div>
+      </div>
+      <button type="button" id="runCheckBtn">Run Local Check</button>
+      <div id="checkOutput" class="result" role="status" aria-live="polite">Click <strong>Run Local Check</strong> to validate the gateway string and compare subnets.</div>
+    </section>
+
+    <h2>1. Why Layer 2 ARP Reveals More Than a Browser Timeout</h2>
+    <p>A browser only reports a generic timeout when it cannot open TCP port <code>80</code> on <code>192.168.0.1</code>. Checking the operating system neighbor cache shows whether the router actually replied to an <a href="https://datatracker.ietf.org/doc/html/rfc826">RFC 826</a> ARP request with a hardware MAC address, or whether no device on the current broadcast domain claimed that IP at all.</p>
+
+    <pre><code># Linux
+ip neigh show 192.168.0.1
+
+# Windows (PowerShell)
+Get-NetNeighbor -AddressFamily IPv4 -IPAddress 192.168.0.1
+
+# macOS / Windows (Command Prompt)
+arp -a</code></pre>
+
+    <p>Example output comparing a missing gateway against a reachable router:</p>
+
+    <pre><code># Unreachable on this LAN segment (wrong subnet, cable, or router IP)
+$ ip neigh show 192.168.0.1
+192.168.0.1 dev wlan0 FAILED
+
+# Reachable at Layer 2 (MAC resolved; issue is HTTP/HTTPS port, firewall, or auth)
+$ ip neigh show 192.168.0.1
+192.168.0.1 dev wlan0 lladdr 50:d4:f7:12:34:ab REACHABLE</code></pre>
+
+    <p>If ARP resolves a valid MAC address (<code>REACHABLE</code> or <code>dynamic</code>) yet the login page still fails, stop troubleshooting cables and check browser protocol upgrades (<code>http://</code> vs. <code>https://</code>), local firewall rules, or router management-port settings.</p>
+
+    <h2>2. Static IP Mismatches After Replacing a Router</h2>
+    <p>Many PCs, network printers, and NAS boxes retain a static IPv4 configuration from a previous router. If your old router used <code>192.168.1.0/24</code> and the new unit defaults to <code>192.168.0.0/24</code> (both inside <a href="https://datatracker.ietf.org/doc/html/rfc1918">RFC 1918</a> private address space), a client pinned to <code>192.168.1.44</code> with a <code>255.255.255.0</code> mask will never send direct ARP frames to <code>192.168.0.1</code>.</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Client IP / Mask</th>
+          <th>Target Gateway</th>
+          <th>Same /24 Subnet?</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>192.168.0.44 /24</code></td>
+          <td><code>192.168.0.1</code></td>
+          <td>Yes</td>
+          <td>Browser sends direct local request</td>
+        </tr>
+        <tr>
+          <td><code>192.168.1.44 /24</code></td>
+          <td><code>192.168.0.1</code></td>
+          <td>No</td>
+          <td>Switch adapter back to DHCP or set <code>192.168.0.x</code> temporarily</td>
+        </tr>
+        <tr>
+          <td><code>169.254.x.x /16</code></td>
+          <td><code>192.168.0.1</code></td>
+          <td>No (APIPA)</td>
+          <td>DHCP failed; check Ethernet link or renew lease</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Clearing Stale Static Settings and Verifying Admin Access</h2>
+    <ul>
+      <li><strong>Windows:</strong> Open <code>ncpa.cpl</code>, right-click the active adapter, choose <strong>Properties &gt; Internet Protocol Version 4 (TCP/IPv4)</strong>, and select <strong>Obtain an IP address automatically</strong>. Run <code>ipconfig /renew</code> afterward.</li>
+      <li><strong>macOS:</strong> Open <strong>System Settings &gt; Network &gt; Details &gt; TCP/IP</strong>, set <strong>Configure IPv4</strong> to <strong>Using DHCP</strong>, and click <strong>Renew DHCP Lease</strong>.</li>
+      <li><strong>Linux (NetworkManager):</strong> Confirm the active connection uses automatic IPv4 (<code>nmcli con show</code>), or add a temporary alias strictly when reaching a factory-default router off-subnet.</li>
+    </ul>
+
+    <p>Once <code>ip neigh</code> or <code>arp -a</code> shows a valid MAC address for <code>192.168.0.1</code> and the login screen still rejects credentials or fails to render, compare the router's bottom label and recovery options against the <a href="https://routeripguide.com/ip/192-168-0-1">192.168.0.1 admin router settings and recovery reference</a> before performing a hardware reset.</p>
+
+    <footer>
+      <p>Other diagnostics: <a href="/">Gateway &amp; Subnet Suite</a> | <a href="/10-0-0-1-bridge-mode-fix.html">Why 10.0.0.1 Fails After Bridge Mode</a> | <a href="/asus-192-168-50-1-lan-discovery.html">Locating Relocated ASUS 192.168.50.1 Nodes</a></p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      function parseCleanIPv4(str) {
+        var parts = str.split('.');
+        if (parts.length !== 4) return null;
+        var nums = [];
+        for (var i = 0; i < 4; i++) {
+          if (!/^\d+$/.test(parts[i])) return null;
+          var n = Number(parts[i]);
+          if (n < 0 || n > 255) return null;
+          nums.push(n);
+        }
+        return nums;
+      }
+
+      function isRFC1918(o) {
+        if (o[0] === 10) return '10.0.0.0/8';
+        if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return '172.16.0.0/12';
+        if (o[0] === 192 && o[1] === 168) return '192.168.0.0/16';
+        return null;
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function runCheck() {
+        var rawGw = document.getElementById('gwInput').value.trim();
+        var rawClient = document.getElementById('clientInput').value.trim();
+        var out = document.getElementById('checkOutput');
+        var notes = [];
+        var normalized = rawGw;
+
+        if (/^https:\/\//i.test(normalized)) {
+          notes.push('<span class="warn">HTTPS prefix detected:</span> many local gateways listen on plain <code>http://</code> only.');
+          normalized = normalized.replace(/^https:\/\//i, '');
+        } else if (/^http:\/\//i.test(normalized)) {
+          normalized = normalized.replace(/^http:\/\//i, '');
+        }
+
+        if (/^www\./i.test(normalized)) {
+          notes.push('<span class="warn">Removed <code>www.</code> prefix:</span> numeric IPv4 addresses never use <code>www.</code>.');
+          normalized = normalized.replace(/^www\./i, '');
+        }
+
+        normalized = normalized.replace(/\/+$/, '');
+
+        if (/[oO]/.test(normalized)) {
+          notes.push('<span class="err">Typo detected:</span> letter <code>o</code> found instead of digit <code>0</code>.');
+          normalized = normalized.replace(/[oO]/g, '0');
+        }
+        if (/[lI]/.test(normalized)) {
+          notes.push('<span class="err">Typo detected:</span> letter <code>l</code>/<code>I</code> found instead of digit <code>1</code>.');
+          normalized = normalized.replace(/[lI]/g, '1');
+        }
+
+        var partsRaw = normalized.split('.');
+        var hasLeadingZero = partsRaw.length === 4 && partsRaw.some(function (p) {
+          return /^0\d+$/.test(p);
+        });
+        if (hasLeadingZero) {
+          notes.push('<span class="warn">Leading zero detected:</span> browsers may parse leading-zero octets unexpectedly (octal).');
+          normalized = partsRaw.map(function (p) {
+            return /^\d+$/.test(p) ? String(Number(p)) : p;
+          }).join('.');
+        }
+
+        var gwOctets = parseCleanIPv4(normalized);
+        if (!gwOctets) {
+          out.innerHTML = '<span class="err">Invalid IPv4 gateway:</span> could not parse <code>' + escapeHtml(rawGw || '(empty)') + '</code>. Expected four 0-255 octets separated by dots.';
+          return;
+        }
+
+        var canonGw = gwOctets.join('.');
+        if (canonGw !== rawGw) {
+          notes.push('Normalized gateway: <code>http://' + canonGw + '</code>');
+        } else {
+          notes.push('<span class="ok">Format valid:</span> <code>http://' + canonGw + '</code>');
+        }
+
+        var range = isRFC1918(gwOctets);
+        if (range) {
+          notes.push('<span class="ok">RFC 1918 private address:</span> inside <code>' + range + '</code>.');
+        } else {
+          notes.push('<span class="warn">Not RFC 1918 private:</span> verify you did not type a public IP or typo.');
+        }
+
+        if (rawClient) {
+          var clOctets = parseCleanIPv4(rawClient);
+          if (!clOctets) {
+            notes.push('<span class="warn">Client IP not parsed:</span> check <code>' + escapeHtml(rawClient) + '</code>.');
+          } else if (clOctets[0] === 169 && clOctets[1] === 254) {
+            notes.push('<span class="err">APIPA address (' + clOctets.join('.') + '):</span> device failed to obtain a DHCP lease from the router.');
+          } else if (clOctets[0] === gwOctets[0] && clOctets[1] === gwOctets[1] && clOctets[2] === gwOctets[2]) {
+            notes.push('<span class="ok">Same /24 subnet:</span> <code>' + clOctets.join('.') + '</code> can ARP directly for <code>' + canonGw + '</code>.');
+          } else {
+            notes.push('<span class="err">Subnet mismatch:</span> <code>' + clOctets.join('.') + '</code> is not on <code>' + gwOctets[0] + '.' + gwOctets[1] + '.' + gwOctets[2] + '.0/24</code>. Direct requests to <code>' + canonGw + '</code> will time out unless routed or switched back to DHCP.');
+          }
+        }
+
+        out.innerHTML = notes.join('<br>');
+      }
+
+      document.getElementById('runCheckBtn').addEventListener('click', runCheck);
+    })();
+  </script>
+</body>
+</html>
