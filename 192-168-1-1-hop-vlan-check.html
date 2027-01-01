@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>192.168.1.1 Hop Analyzer, Double-NAT &amp; Firewall Lockout Checks</title>
+  <meta name="description" content="Trace which router owns 192.168.1.1 with an interactive tracert hop classifier, RFC 6598 CGNAT checks, 802.1Q VLAN inspection, and firewall audits.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://routeripguide.github.io/192-168-1-1-hop-vlan-check.html">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="192.168.1.1 Hop Analyzer, Double-NAT &amp; Firewall Lockout Checks">
+  <meta property="og:description" content="Classify tracert/traceroute hops for RFC 1918 double NAT, RFC 6598 CGNAT, wrong subnets, and local firewall or VLAN blocks on 192.168.1.1.">
+  <meta property="og:url" content="https://routeripguide.github.io/192-168-1-1-hop-vlan-check.html">
+  <meta property="og:site_name" content="Router IP Guide Diagnostics">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "192.168.1.1 Hop Analyzer, Double-NAT & Firewall Lockout Checks",
+        "description": "Trace which router owns 192.168.1.1 with an interactive tracert hop classifier, RFC 6598 CGNAT checks, 802.1Q VLAN inspection, and firewall audits.",
+        "datePublished": "2027-01-01",
+        "dateModified": "2027-01-01",
+        "author": {
+          "@type": "Organization",
+          "name": "Router IP Guide"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Router IP Guide Diagnostics"
+        },
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": "https://routeripguide.github.io/192-168-1-1-hop-vlan-check.html"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Gateway & Subnet Diagnostic Suite",
+            "item": "https://routeripguide.github.io/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "192.168.1.1 Hop Analyzer & Lockout Checks",
+            "item": "https://routeripguide.github.io/192-168-1-1-hop-vlan-check.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #22c55e;
+      --amber: #f59e0b;
+      --red: #f87171;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      padding: 2rem 1rem 3rem;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    nav.crumb { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+    nav.crumb a { color: var(--primary); text-decoration: none; }
+    nav.crumb a:hover { text-decoration: underline; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 2rem; }
+    h1 { font-size: 1.85rem; line-height: 1.25; color: #fff; margin-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; color: #fff; margin: 2rem 0 0.75rem; }
+    p { margin-bottom: 0.9rem; color: #e2e8f0; }
+    p.lead { color: var(--muted); font-size: 1.02rem; }
+    a { color: var(--primary); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.35rem;
+      margin: 1.25rem 0;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.35rem; }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #0b1220;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.85rem; }
+    button {
+      padding: 0.6rem 1.1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #082f49;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:hover { opacity: 0.92; }
+    .result {
+      margin-top: 1rem;
+      padding: 0.95rem 1rem;
+      border-radius: 6px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .ok { color: var(--accent); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
+    .err { color: var(--red); font-weight: 600; }
+    .hop-list { margin-top: 0.75rem; font-family: var(--mono); font-size: 0.84rem; }
+    .hop-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .hop-row:last-child { border-bottom: none; }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.95rem 1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.5;
+      margin: 0.8rem 0 1rem;
+      color: #e2e8f0;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; color: #e2e8f0; }
+    li { margin-bottom: 0.45rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.25rem;
+      font-size: 0.9rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 0.7rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { background: #0b1220; color: var(--muted); font-weight: 600; }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="crumb"><a href="/">Gateway &amp; Subnet Diagnostic Suite</a> / 192.168.1.1 Hop Analyzer &amp; Lockout Checks</nav>
+    <header>
+      <h1>192.168.1.1 Hop Analyzer, Double-NAT &amp; Firewall Lockout Checks</h1>
+      <p class="lead">Identify which upstream router actually sits at Hop 1, spot multiple private hops or CGNAT (100.64.0.0/10), and rule out Windows outbound firewall rules or 802.1Q VLAN mismatches.</p>
+    </header>
+
+    <p>When two gateways coexist on a home or small-office network, typing <code>192.168.1.1</code> can land on an ISP optical terminal instead of your personal router, fail behind a second NAT hop, or stall silently on a tagged VLAN port. A quick numeric trace shows the exact Layer-3 path before you touch factory-reset buttons.</p>
+
+    <h2>1. Run a Numeric Trace and Classify Each Hop</h2>
+    <p>Run <code>tracert -d 1.1.1.1</code> on Windows (or <code>traceroute -n 1.1.1.1</code> on Linux/macOS) to skip slow reverse-DNS lookups. Paste the first 4 to 6 hop lines into the client-side analyzer below; nothing leaves your browser.</p>
+
+    <div class="card">
+      <label for="traceInput">Paste lines from <code>tracert -d 1.1.1.1</code> or <code>traceroute -n 1.1.1.1</code></label>
+      <textarea id="traceInput" spellcheck="false">Tracing route to 1.1.1.1 over a maximum of 30 hops
+
+  1    &lt;1 ms    &lt;1 ms    &lt;1 ms  192.168.1.1
+  2     2 ms     1 ms     2 ms  192.168.100.1
+  3     9 ms     8 ms    10 ms  100.64.12.5
+  4    14 ms    13 ms    14 ms  1.1.1.1</textarea>
+      <div class="btn-row">
+        <button type="button" onclick="analyzeTrace()">Analyze Hops</button>
+        <button type="button" class="secondary" onclick="loadSample('clean')">Load Clean Single-NAT</button>
+        <button type="button" class="secondary" onclick="loadSample('wrong')">Load Wrong Hop 1</button>
+      </div>
+      <div class="result" id="traceResult">Click <strong>Analyze Hops</strong> to classify Hop 1, private RFC 1918 hops, and CGNAT address space.</div>
+    </div>
+
+    <p>Watch for Hop 2 or Hop 3 inside <code>100.64.0.0/10</code> (<code>100.64.0.0</code> through <code>100.127.255.255</code>). That block is reserved for Shared Address Space carrier-grade NAT under <a href="https://datatracker.ietf.org/doc/html/rfc6598">RFC 6598</a>. CGNAT never blocks local access to <code>192.168.1.1</code>, but it does stop inbound remote management and port forwarding from reaching your router over IPv4.</p>
+
+    <p>Multiple private hops at the start of a trace usually mean a personal router sits behind an ISP modem-router running in gateway mode (double NAT), though some ISPs also route private <code>10.x.x.x</code> transit addresses inside their metro core. Confirm whether Hop 2 answers on HTTP before reconfiguring bridge mode.</p>
+
+    <h2>2. Check Windows Outbound Firewall Rules and 802.1Q VLAN Settings</h2>
+    <p>If Hop 1 is <code>192.168.1.1</code> and replies to ICMP, yet browsers time out immediately while other websites work, inspect active outbound block rules using <a href="https://learn.microsoft.com/en-us/powershell/module/netsecurity/get-netfirewallrule">Get-NetFirewallRule</a> and verify whether your Ethernet NIC has a stale VLAN ID attached (run in PowerShell; elevated PowerShell displays policy-level rules too):</p>
+
+    <pre><code># List enabled outbound Block rules and their target RemoteAddress scopes
+Get-NetFirewallRule -Enabled True -Direction Outbound -Action Block -ErrorAction SilentlyContinue |
+  ForEach-Object {
+    $addr = $_ | Get-NetFirewallAddressFilter
+    [PSCustomObject]@{
+      DisplayName   = $_.DisplayName
+      Profile       = $_.Profile
+      RemoteAddress = ($addr.RemoteAddress -join ', ')
+    }
+  }
+
+# Check for a leftover 802.1Q VLAN ID on an Ethernet adapter (replace "Ethernet" if renamed)
+Get-NetAdapterAdvancedProperty -Name "Ethernet" -DisplayName "*VLAN*" -ErrorAction SilentlyContinue |
+  Select-Object Name, DisplayName, DisplayValue</code></pre>
+
+    <p>Empty output from the first command simply means no enabled Windows Firewall outbound block rules exist. If a rule lists <code>192.168.1.1</code>, <code>192.168.1.0/24</code>, or <code>LocalSubnet</code>, check which security tool or GPO created it before disabling it. Likewise, some USB Ethernet adapters omit VLAN properties in the driver; on adapters that expose <code>VLAN ID</code>, a leftover tag such as <code>10</code> or <code>20</code> drops untagged frames to the router's default LAN port (reset to <code>0</code> / Disabled only if your switch port is untagged).</p>
+
+    <h2>3. Map Hop and Lockout Patterns Directly to the Fix</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Observed Pattern</th>
+          <th>Likely Cause</th>
+          <th>Direct Fix</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Hop 1 = <code>192.168.1.1</code>, Hop 2 = public IP</td>
+          <td>Normal single-NAT home topology</td>
+          <td>Router is reachable locally; inspect browser or auth/credentials</td>
+        </tr>
+        <tr>
+          <td>Hop 1 = <code>192.168.1.1</code>, Hop 2 = <code>192.168.0.1</code> or <code>192.168.100.1</code></td>
+          <td>Double NAT (or routed ISP gateway ahead of LAN)</td>
+          <td>Set ISP modem-router to bridge mode or manage the upstream gateway directly</td>
+        </tr>
+        <tr>
+          <td>Hop 2 or 3 inside <code>100.64.0.0/10</code></td>
+          <td>ISP carrier-grade NAT (RFC 6598)</td>
+          <td>Local <code>192.168.1.1</code> works; use IPv6 or VPN overlay for remote access</td>
+        </tr>
+        <tr>
+          <td>Hop 1 is <code>192.168.0.1</code>, <code>10.0.0.1</code>, or <code>192.168.50.1</code></td>
+          <td>Different default gateway subnet or guest VLAN</td>
+          <td>Open Hop 1 directly in your browser instead of forcing <code>192.168.1.1</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Once your trace confirms <code>192.168.1.1</code> is the active Hop 1 gateway and no outbound firewall or VLAN tag blocks local frames, keep the physical router label handy and follow this <a href="https://routeripguide.com/ip/192-168-1-1">192.168.1.1 gateway login and default settings guide</a> if credentials fail or firmware pages redirect after sign-in.</p>
+
+    <footer>
+      <p><a href="/">Back to Gateway &amp; Subnet Diagnostic Suite</a> | <a href="/10-0-0-1-bridge-mode-fix.html">10.0.0.1 Bridge Mode</a> | <a href="/asus-192-168-50-1-lan-discovery.html">ASUS 192.168.50.1 Discovery</a> | <a href="/192-168-0-1-arp-subnet-check.html">192.168.0.1 ARP Check</a> | <a href="/printer-driver-event-log-v4-check.html">PrintService Event Log</a></p>
+    </footer>
+  </div>
+
+  <script>
+    function parseIpv4(str) {
+      const m = str.match(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/);
+      if (!m) return null;
+      const octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+      if (octets.some(o => o < 0 || o > 255)) return null;
+      return { ip: octets.join('.'), o: octets };
+    }
+
+    function classifyIp(octets) {
+      const [a, b, c] = octets;
+      if (a === 10) return { kind: 'private', label: 'RFC 1918 Private (10.0.0.0/8)' };
+      if (a === 172 && b >= 16 && b <= 31) return { kind: 'private', label: 'RFC 1918 Private (172.16.0.0/12)' };
+      if (a === 192 && b === 168) return { kind: 'private', label: 'RFC 1918 Private (192.168.0.0/16)' };
+      if (a === 100 && b >= 64 && b <= 127) return { kind: 'cgnat', label: 'RFC 6598 CGNAT (100.64.0.0/10)' };
+      if (a === 169 && b === 254) return { kind: 'linklocal', label: 'RFC 3927 Link-Local (169.254.0.0/16)' };
+      if (a === 127) return { kind: 'loopback', label: 'Loopback (127.0.0.0/8)' };
+      if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) {
+        return { kind: 'doc', label: 'RFC 5737 Documentation' };
+      }
+      if (a === 0 || a >= 224) return { kind: 'reserved', label: 'Reserved / Multicast' };
+      return { kind: 'public', label: 'Public IPv4' };
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function loadSample(mode) {
+      const box = document.getElementById('traceInput');
+      if (mode === 'clean') {
+        box.value = 'Tracing route to 1.1.1.1 over a maximum of 30 hops\n\n  1    <1 ms    <1 ms    <1 ms  192.168.1.1\n  2     8 ms     7 ms     9 ms  1.1.1.1';
+      } else {
+        box.value = 'traceroute to 1.1.1.1 (1.1.1.1), 30 hops max\n 1  192.168.50.1  1.112 ms  0.984 ms  0.941 ms\n 2  * * *\n 3  1.1.1.1  12.408 ms  11.982 ms  12.104 ms';
+      }
+      analyzeTrace();
+    }
+
+    function analyzeTrace() {
+      const raw = document.getElementById('traceInput').value || '';
+      const lines = raw.split(/\r?\n/);
+      const hops = [];
+
+      for (const line of lines) {
+        const m = line.match(/^\s*(\d+)\s+(.*)$/);
+        if (!m) continue;
+        const hopNum = Number(m[1]);
+        const rest = m[2].trim();
+        const parsed = parseIpv4(rest);
+        if (!parsed) {
+          hops.push({ hop: hopNum, ip: null, kind: 'timeout', label: 'No reply (* * *)' });
+        } else {
+          const cls = classifyIp(parsed.o);
+          hops.push({ hop: hopNum, ip: parsed.ip, kind: cls.kind, label: cls.label });
+        }
+      }
+
+      const out = document.getElementById('traceResult');
+      if (hops.length === 0) {
+        out.innerHTML = '<span class="warn">No numbered hop lines detected.</span> Paste lines beginning with a hop number (for example: <code>1  &lt;1 ms  192.168.1.1</code>).';
+        return;
+      }
+
+      const first = hops.find(h => h.hop === 1) || hops[0];
+      const privateHops = hops.filter(h => h.kind === 'private');
+      const cgnatHops = hops.filter(h => h.kind === 'cgnat');
+      const notes = [];
+
+      if (first.kind === 'timeout') {
+        notes.push('<span class="err">Hop 1 did not respond.</span> The gateway may drop ICMP, or your client may be on an isolated VLAN/firewall.');
+      } else if (first.ip === '192.168.1.1') {
+        notes.push('<span class="ok">Hop 1 is 192.168.1.1.</span> Your active default gateway matches the target IP.');
+      } else if (first.kind === 'private') {
+        notes.push('<span class="warn">Hop 1 is ' + escapeHtml(first.ip) + ' (not 192.168.1.1).</span> Open <code>http://' + escapeHtml(first.ip) + '</code> instead of forcing <code>192.168.1.1</code>.');
+      } else {
+        notes.push('<span class="warn">Hop 1 is ' + escapeHtml(first.ip) + ' (' + escapeHtml(first.label) + ').</span> Traffic did not stop at a private <code>192.168.1.1</code> LAN gateway (check bridge mode, VPN, or routing).');
+      }
+
+      if (privateHops.length >= 2) {
+        notes.push('<span class="warn">Multiple private hops detected (' + privateHops.map(h => escapeHtml(h.ip)).join(' &rarr; ') + ').</span> Likely double NAT or private ISP transit aggregation.');
+      }
+
+      if (cgnatHops.length > 0) {
+        notes.push('<span class="warn">CGNAT detected (' + cgnatHops.map(h => escapeHtml(h.ip)).join(', ') + ').</span> Local admin works, but inbound IPv4 port forwarding and remote admin will fail.');
+      }
+
+      const rows = hops.map(h => {
+        const ipText = h.ip ? escapeHtml(h.ip) : '* * *';
+        return '<div class="hop-row"><span>Hop ' + h.hop + ': ' + ipText + '</span><span>' + escapeHtml(h.label) + '</span></div>';
+      }).join('');
+
+      out.innerHTML = notes.join('<br>') + '<div class="hop-list">' + rows + '</div>';
+    }
+  </script>
+</body>
+</html>
